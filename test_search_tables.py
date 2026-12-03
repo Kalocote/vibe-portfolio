@@ -1,0 +1,127 @@
+"""search_tables.py 的单元测试：纯函数 + 关键容错行为"""
+
+import logging
+import tempfile
+import unittest
+from pathlib import Path
+
+from search_tables import build_html, highlight, make_hit, scan
+
+# 测试时静音日志：故意造的坏文件会记 ERROR，那不是测试失败
+logging.disable(logging.CRITICAL)
+
+
+class HighlightTests(unittest.TestCase):
+    """测试关键词高亮的各种边界情况"""
+
+    def test_命中时加_mark(self):
+        self.assertEqual(
+            highlight("产品3 销售额", "产品3"),
+            "<mark>产品3</mark> 销售额",
+        )
+
+    def test_大小写不敏感(self):
+        self.assertEqual(
+            highlight("Product3", "product"),
+            "<mark>Product</mark>3",
+        )
+
+    def test_找不到时原样返回(self):
+        self.assertEqual(highlight("产品1", "产品9"), "产品1")
+
+    def test_html特殊字符要转义(self):
+        self.assertEqual(
+            highlight("<脚本>产品3", "产品3"),
+            "&lt;脚本&gt;<mark>产品3</mark>",
+        )
+
+    def test_高亮内容里的特殊字符也要转义(self):
+        self.assertEqual(
+            highlight("a<b>c", "<b>"),
+            "a<mark>&lt;b&gt;</mark>c",
+        )
+
+
+class MakeHitTests(unittest.TestCase):
+    """测试命中记录的整理"""
+
+    def test_整理成统一格式(self):
+        hit = make_hit(
+            "数据.xlsx", "1月", 4,
+            ("产品", "销量"), ("产品3", 99),
+            "产品3", False,
+        )
+        self.assertEqual(hit["file"], "数据.xlsx")
+        self.assertEqual(hit["sheet"], "1月")
+        self.assertEqual(hit["row"], 4)
+        self.assertFalse(hit["hidden"])
+        self.assertEqual(hit["pairs"], [("产品", "产品3"), ("销量", "99")])
+
+    def test_跳过空值并保留隐藏标记(self):
+        hit = make_hit(
+            "数据.xlsx", "计算表", 4,
+            ("产品", "备注", "销量"), ("产品3", None, ""),
+            "产品3", True,
+        )
+        self.assertEqual(hit["pairs"], [("产品", "产品3")])
+        self.assertTrue(hit["hidden"])
+
+
+class BuildHtmlTests(unittest.TestCase):
+    """测试两个页面各自只包含自己那组结果"""
+
+    def setUp(self):
+        self.normal = make_hit(
+            "正常.xlsx", "1月", 2,
+            ("产品",), ("产品3",), "产品3", False,
+        )
+        self.hidden = make_hit(
+            "隐藏.xlsx", "计算表", 3,
+            ("产品",), ("产品3",), "产品3", True,
+        )
+
+    def test_正常页只显示正常结果(self):
+        html = build_html([self.normal, self.hidden], "产品3", Path("/测试"), "normal")
+        self.assertIn("正常.xlsx", html)
+        self.assertNotIn("隐藏.xlsx", html)
+        self.assertIn("📄 正常工作表 · 1 条", html)
+
+    def test_隐藏页只显示隐藏结果(self):
+        html = build_html([self.normal, self.hidden], "产品3", Path("/测试"), "hidden")
+        self.assertIn("隐藏.xlsx", html)
+        self.assertNotIn("正常.xlsx", html)
+        self.assertIn("🙈 隐藏工作表 · 1 条", html)
+
+    def test_空组显示提示而不是空白(self):
+        html = build_html([], "没有的词", Path("/测试"), "normal")
+        self.assertIn("这一组没有找到", html)
+
+
+class ScanTests(unittest.TestCase):
+    """测试扫描时的容错行为"""
+
+    def test_坏文件不中断扫描(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "正常.csv").write_text("产品,销量\n产品3,99\n", encoding="utf-8")
+            (folder / "坏.csv").write_bytes(b"\xff\xfe\x00")
+
+            hits, failed = scan(folder, "产品3")
+
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(len(failed), 1)
+            self.assertIn("坏.csv", failed)
+
+    def test_跳过隐藏文件(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / ".隐藏.csv").write_text("产品\n产品3\n", encoding="utf-8")
+
+            hits, failed = scan(folder, "产品3")
+
+            self.assertEqual(hits, [])
+            self.assertEqual(failed, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
