@@ -19,6 +19,7 @@
 - **summarize.py** — 批量统计 Excel/CSV 的行列数和表头
 - **search_tables.py** — 在表格里搜关键词，隐藏工作表单独归类
 - **report.py** — 读整理日志生成脱敏报告
+- **common.py** — 两个表格工具共用的默认路径和日志设置
 - **guess.py / hello.py / trytest.py** — 早期练习
 
 ## 运行

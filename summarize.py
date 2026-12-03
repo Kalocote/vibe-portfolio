@@ -7,27 +7,13 @@ from html import escape
 
 from openpyxl import load_workbook
 
+from common import DEFAULT_FOLDER, setup_logging
+
 # 会变的东西集中放在这里，改一处即可
 LOG_FILE = Path.home() / "vibe" / "summarize.log"
-DEFAULT_FOLDER = Path.home() / "vibe" / "测试下载" / "表格样例"
 REPORT_NAME = "表格统计报告.html"
 
 logger = logging.getLogger("summarize")
-
-
-def setup_logging():
-    """日志写文件；终端只在出错时显示，不干扰正常结果输出"""
-    fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%H:%M:%S")
-
-    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
-    file_handler.setLevel(logging.INFO)          # 文件里记全部
-    file_handler.setFormatter(fmt)
-
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.WARNING)   # 终端只显示警告和错误
-    console_handler.setFormatter(fmt)
-
-    logging.basicConfig(level=logging.INFO, handlers=[file_handler, console_handler])
 
 
 CSS = """
@@ -235,7 +221,7 @@ def parse_args(argv=None):
 def main(argv=None):
     """命令行入口；argv 传参方便测试，返回退出码"""
     args = parse_args(argv)
-    setup_logging()
+    setup_logging(LOG_FILE)
 
     folder = args.folder.expanduser()
     if not folder.exists():
