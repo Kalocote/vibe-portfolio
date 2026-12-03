@@ -25,7 +25,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: 语法检查
-        run: python -m py_compile common.py search_tables.py summarize.py organize.py report.py
+        run: python -m py_compile common.py search_tables.py summarize.py organize.py report.py test_common.py test_search_tables.py test_summarize.py
 
       - name: 运行测试
         run: python -m unittest discover -v

@@ -42,3 +42,5 @@ python3 -m venv .venv
 
 - 一个脚本一个职责，Excel 统计和搜索分成两个工具
 - 真实数据不进仓库：日志、测试文件夹、生成的报告都在 .gitignore 里
+- 日志自动轮转：单个文件超过 1 MB 换新文件，保留 3 个备份
+- push 后 GitHub Actions 自动跑全部测试，README 上的徽章显示结果
