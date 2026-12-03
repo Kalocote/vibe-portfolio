@@ -1,9 +1,29 @@
 from pathlib import Path
 import csv
 import sys
+import logging
 from html import escape
 
 from openpyxl import load_workbook
+
+LOG_FILE = Path.home() / "vibe" / "search.log"
+logger = logging.getLogger("search_tables")
+
+
+def setup_logging():
+    """日志写文件；终端只在出错时显示，不干扰正常结果输出"""
+    fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%H:%M:%S")
+
+    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+    file_handler.setLevel(logging.INFO)          # 文件里记全部
+    file_handler.setFormatter(fmt)
+
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.WARNING)   # 终端只显示警告和错误
+    console_handler.setFormatter(fmt)
+
+    logging.basicConfig(level=logging.INFO, handlers=[file_handler, console_handler])
+
 
 CSS = """
 :root {
@@ -238,28 +258,30 @@ def make_hit(file, sheet, row_no, header, values, keyword, hidden):
 
 
 def search_xlsx(path, keyword):
-    """在一个 xlsx 里搜索关键词"""
+    """在一个 xlsx 里搜索关键词；出错时抛异常，由 scan 统一处理"""
     hits = []
     wb = load_workbook(path, read_only=True, data_only=True)
     kw = keyword.lower()
 
-    for ws in wb.worksheets:
-        rows = list(ws.iter_rows(values_only=True))
-        if not rows:
-            continue
-        header = rows[0]
+    try:
+        for ws in wb.worksheets:
+            rows = list(ws.iter_rows(values_only=True))
+            if not rows:
+                continue
+            header = rows[0]
 
-        hidden = ws.sheet_state != "visible"
-        for i, values in enumerate(rows[1:], start=2):
-            if any(kw in str(v).lower() for v in values if v is not None):
-                hits.append(make_hit(path.name, ws.title, i, header, values, keyword, hidden))
+            hidden = ws.sheet_state != "visible"
+            for i, values in enumerate(rows[1:], start=2):
+                if any(kw in str(v).lower() for v in values if v is not None):
+                    hits.append(make_hit(path.name, ws.title, i, header, values, keyword, hidden))
+    finally:
+        wb.close()   # 无论成功还是出错，都要关掉文件
 
-    wb.close()
     return hits
 
 
 def search_csv(path, keyword):
-    """在一个 csv 里搜索关键词"""
+    """在一个 csv 里搜索关键词；出错时抛异常，由 scan 统一处理"""
     hits = []
     kw = keyword.lower()
 
@@ -278,19 +300,31 @@ def search_csv(path, keyword):
 
 
 def scan(folder, keyword):
-    """扫描文件夹里所有表格，返回匹配结果"""
+    """扫描文件夹里所有表格，返回 (匹配结果, 失败文件列表)"""
     hits = []
+    failed = []
 
-    for path in sorted(folder.iterdir()):
+    try:
+        paths = sorted(folder.iterdir())
+    except OSError as e:
+        logger.error("无法读取文件夹 %s: %s", folder, e)
+        return hits, [str(folder)]
+
+    for path in paths:
         if path.name.startswith("."):
             continue
         suffix = path.suffix.lower()
-        if suffix == ".xlsx":
-            hits.extend(search_xlsx(path, keyword))
-        elif suffix == ".csv":
-            hits.extend(search_csv(path, keyword))
+        try:
+            if suffix == ".xlsx":
+                hits.extend(search_xlsx(path, keyword))
+            elif suffix == ".csv":
+                hits.extend(search_csv(path, keyword))
+        except Exception as e:
+            # 一个文件坏了不影响其他文件，记下来继续
+            logger.error("读取 %s 失败: %s", path.name, e)
+            failed.append(path.name)
 
-    return hits
+    return hits, failed
 
 
 def highlight(text, keyword):
@@ -380,6 +414,8 @@ def build_html(hits, keyword, folder, current):
 
 
 if __name__ == "__main__":
+    setup_logging()
+
     if len(sys.argv) < 2:
         print("用法: .venv/bin/python search_tables.py 关键词 [文件夹]")
         sys.exit(1)
@@ -391,10 +427,14 @@ if __name__ == "__main__":
         folder = Path(sys.argv[2]).expanduser()
 
     if not folder.exists():
+        logger.error("文件夹不存在: %s", folder)
         print("文件夹不存在:", folder)
         sys.exit(1)
 
-    hits = scan(folder, keyword)
+    logger.info("开始扫描: %s · 关键词: %s", folder, keyword)
+    hits, failed = scan(folder, keyword)
+    logger.info("扫描完成: %d 条命中 · %d 个文件失败", len(hits), len(failed))
+
     visible = [hit for hit in hits if not hit["hidden"]]
     hidden = [hit for hit in hits if hit["hidden"]]
 
@@ -412,3 +452,5 @@ if __name__ == "__main__":
             print(f"     {hit['file']} / {hit['sheet']} / 第 {hit['row']} 行")
     print("已生成报告:", normal_report)
     print("           ", hidden_report)
+    if failed:
+        print(f"⚠️ 有 {len(failed)} 个文件读取失败，详情见 search.log")
