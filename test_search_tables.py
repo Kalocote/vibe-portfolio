@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from search_tables import build_html, highlight, make_hit, scan
+from search_tables import DEFAULT_FOLDER, build_html, highlight, make_hit, parse_args, scan
 
 # 测试时静音日志：故意造的坏文件会记 ERROR，那不是测试失败
 logging.disable(logging.CRITICAL)
@@ -121,6 +121,20 @@ class ScanTests(unittest.TestCase):
 
             self.assertEqual(hits, [])
             self.assertEqual(failed, [])
+
+
+class ParseArgsTests(unittest.TestCase):
+    """测试命令行参数解析"""
+
+    def test_省略文件夹时用默认值(self):
+        args = parse_args(["产品3"])
+        self.assertEqual(args.keyword, "产品3")
+        self.assertEqual(args.folder, DEFAULT_FOLDER)
+
+    def test_指定文件夹时用指定的(self):
+        args = parse_args(["产品3", "~/Downloads"])
+        self.assertEqual(args.keyword, "产品3")
+        self.assertEqual(args.folder, Path("~/Downloads"))
 
 
 if __name__ == "__main__":

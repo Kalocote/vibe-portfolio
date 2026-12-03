@@ -1,4 +1,5 @@
 from pathlib import Path
+import argparse
 import csv
 import sys
 import logging
@@ -6,7 +7,12 @@ from html import escape
 
 from openpyxl import load_workbook
 
+# 会变的东西集中放在这里，改一处即可
 LOG_FILE = Path.home() / "vibe" / "search.log"
+DEFAULT_FOLDER = Path.home() / "vibe" / "测试下载" / "表格样例"
+NORMAL_REPORT = "搜索结果.html"
+HIDDEN_REPORT = "隐藏结果.html"
+
 logger = logging.getLogger("search_tables")
 
 
@@ -413,37 +419,46 @@ def build_html(hits, keyword, folder, current):
     return html
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
+    """解析命令行参数"""
+    parser = argparse.ArgumentParser(
+        description="在 Excel/CSV 里搜索关键词，生成高亮报告"
+    )
+    parser.add_argument("keyword", help="要搜索的关键词")
+    parser.add_argument(
+        "folder",
+        nargs="?",                 # 可选参数：不传就用默认值
+        type=Path,
+        default=DEFAULT_FOLDER,
+        help="要扫描的文件夹（默认：测试下载/表格样例）",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    """命令行入口；argv 传参方便测试，返回退出码"""
+    args = parse_args(argv)
     setup_logging()
 
-    if len(sys.argv) < 2:
-        print("用法: .venv/bin/python search_tables.py 关键词 [文件夹]")
-        sys.exit(1)
-
-    keyword = sys.argv[1]
-    folder = Path.home() / "vibe" / "测试下载" / "表格样例"
-
-    if len(sys.argv) > 2:
-        folder = Path(sys.argv[2]).expanduser()
-
+    folder = args.folder.expanduser()
     if not folder.exists():
         logger.error("文件夹不存在: %s", folder)
         print("文件夹不存在:", folder)
-        sys.exit(1)
+        return 1
 
-    logger.info("开始扫描: %s · 关键词: %s", folder, keyword)
-    hits, failed = scan(folder, keyword)
+    logger.info("开始扫描: %s · 关键词: %s", folder, args.keyword)
+    hits, failed = scan(folder, args.keyword)
     logger.info("扫描完成: %d 条命中 · %d 个文件失败", len(hits), len(failed))
 
     visible = [hit for hit in hits if not hit["hidden"]]
     hidden = [hit for hit in hits if hit["hidden"]]
 
-    normal_report = folder / "搜索结果.html"
-    hidden_report = folder / "隐藏结果.html"
-    normal_report.write_text(build_html(hits, keyword, folder, "normal"), encoding="utf-8")
-    hidden_report.write_text(build_html(hits, keyword, folder, "hidden"), encoding="utf-8")
+    normal_report = folder / NORMAL_REPORT
+    hidden_report = folder / HIDDEN_REPORT
+    normal_report.write_text(build_html(hits, args.keyword, folder, "normal"), encoding="utf-8")
+    hidden_report.write_text(build_html(hits, args.keyword, folder, "hidden"), encoding="utf-8")
 
-    print(f"关键词: {keyword} · 找到 {len(hits)} 条（正常 {len(visible)} · 隐藏 {len(hidden)}）")
+    print(f"关键词: {args.keyword} · 找到 {len(hits)} 条（正常 {len(visible)} · 隐藏 {len(hidden)}）")
     for hit in visible:
         print(f"  📄 {hit['file']} / {hit['sheet']} / 第 {hit['row']} 行")
     if hidden:
@@ -453,4 +468,9 @@ if __name__ == "__main__":
     print("已生成报告:", normal_report)
     print("           ", hidden_report)
     if failed:
-        print(f"⚠️ 有 {len(failed)} 个文件读取失败，详情见 search.log")
+        print(f"⚠️ 有 {len(failed)} 个文件读取失败，详情见 {LOG_FILE.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

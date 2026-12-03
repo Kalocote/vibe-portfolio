@@ -28,7 +28,12 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python search_tables.py 关键词 [文件夹]
 .venv/bin/python summarize.py [文件夹]
+
+# 跑测试
+.venv/bin/python -m unittest test_search_tables.py
 ```
+
+`search_tables.py -h` 可以查看完整参数说明。运行日志写在 `search.log`（不进仓库）。
 
 ## 一些习惯
 
