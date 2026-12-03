@@ -1,9 +1,34 @@
 from pathlib import Path
+import argparse
 import csv
 import sys
+import logging
 from html import escape
 
 from openpyxl import load_workbook
+
+# 会变的东西集中放在这里，改一处即可
+LOG_FILE = Path.home() / "vibe" / "summarize.log"
+DEFAULT_FOLDER = Path.home() / "vibe" / "测试下载" / "表格样例"
+REPORT_NAME = "表格统计报告.html"
+
+logger = logging.getLogger("summarize")
+
+
+def setup_logging():
+    """日志写文件；终端只在出错时显示，不干扰正常结果输出"""
+    fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%H:%M:%S")
+
+    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+    file_handler.setLevel(logging.INFO)          # 文件里记全部
+    file_handler.setFormatter(fmt)
+
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.WARNING)   # 终端只显示警告和错误
+    console_handler.setFormatter(fmt)
+
+    logging.basicConfig(level=logging.INFO, handlers=[file_handler, console_handler])
+
 
 CSS = """
 body {
@@ -52,27 +77,29 @@ details table { margin-top: 12px; }
 
 
 def read_xlsx(path):
-    """读一个 xlsx 文件，返回每个工作表的信息"""
+    """读一个 xlsx 文件，返回每个工作表的信息；出错时抛异常，由 scan 统一处理"""
     wb = load_workbook(path, read_only=True, data_only=True)
     sheets = []
 
-    for ws in wb.worksheets:
-        rows = list(ws.iter_rows(values_only=True))
-        header = rows[0] if rows else ()
-        sheets.append({
-            "name": ws.title,
-            "state": ws.sheet_state,
-            "rows": max(len(rows) - 1, 0),
-            "cols": len(header),
-            "header": [str(x) if x is not None else "" for x in header],
-        })
+    try:
+        for ws in wb.worksheets:
+            rows = list(ws.iter_rows(values_only=True))
+            header = rows[0] if rows else ()
+            sheets.append({
+                "name": ws.title,
+                "state": ws.sheet_state,
+                "rows": max(len(rows) - 1, 0),
+                "cols": len(header),
+                "header": [str(x) if x is not None else "" for x in header],
+            })
+    finally:
+        wb.close()   # 无论成功还是出错，都要关掉文件
 
-    wb.close()
     return sheets
 
 
 def read_csv(path):
-    """读一个 csv 文件，当成单表处理"""
+    """读一个 csv 文件，当成单表处理；出错时抛异常，由 scan 统一处理"""
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.reader(f))
 
@@ -87,24 +114,37 @@ def read_csv(path):
 
 
 def scan(folder):
-    """扫描文件夹，返回所有表格文件的信息"""
+    """扫描文件夹，返回 (所有表格文件的信息, 失败文件列表)"""
     results = []
+    failed = []
 
-    for path in sorted(folder.iterdir()):
+    try:
+        paths = sorted(folder.iterdir())
+    except OSError as e:
+        logger.error("无法读取文件夹 %s: %s", folder, e)
+        return results, [str(folder)]
+
+    for path in paths:
         if path.name.startswith("."):
             continue
 
         suffix = path.suffix.lower()
-        if suffix == ".xlsx":
-            sheets = read_xlsx(path)
-        elif suffix == ".csv":
-            sheets = read_csv(path)
-        else:
+        try:
+            if suffix == ".xlsx":
+                sheets = read_xlsx(path)
+            elif suffix == ".csv":
+                sheets = read_csv(path)
+            else:
+                continue
+        except Exception as e:
+            # 一个文件坏了不影响其他文件，记下来继续
+            logger.error("读取 %s 失败: %s", path.name, e)
+            failed.append(path.name)
             continue
 
         results.append({"name": path.name, "sheets": sheets})
 
-    return results
+    return results, failed
 
 
 TABLE_HEAD = "<tr><th>工作表</th><th>数据行</th><th>列数</th><th>表头</th></tr>"
@@ -177,20 +217,51 @@ def build_html(data):
     return html
 
 
-if __name__ == "__main__":
-    folder = Path.home() / "vibe" / "测试下载" / "表格样例"
+def parse_args(argv=None):
+    """解析命令行参数"""
+    parser = argparse.ArgumentParser(
+        description="统计文件夹里 Excel/CSV 的表头、行列数，生成网页报告"
+    )
+    parser.add_argument(
+        "folder",
+        nargs="?",                 # 可选参数：不传就用默认值
+        type=Path,
+        default=DEFAULT_FOLDER,
+        help="要扫描的文件夹（默认：测试下载/表格样例）",
+    )
+    return parser.parse_args(argv)
 
-    if len(sys.argv) > 1:
-        folder = Path(sys.argv[1]).expanduser()
 
+def main(argv=None):
+    """命令行入口；argv 传参方便测试，返回退出码"""
+    args = parse_args(argv)
+    setup_logging()
+
+    folder = args.folder.expanduser()
     if not folder.exists():
+        logger.error("文件夹不存在: %s", folder)
         print("文件夹不存在:", folder)
-        sys.exit(1)
+        return 1
 
-    data = scan(folder)
-    report = folder / "表格统计报告.html"
-    report.write_text(build_html(data), encoding="utf-8")
+    logger.info("开始扫描: %s", folder)
+    data, failed = scan(folder)
+    logger.info("扫描完成: %d 个文件 · %d 个文件失败", len(data), len(failed))
+
+    report = folder / REPORT_NAME
+    try:
+        report.write_text(build_html(data), encoding="utf-8")
+    except OSError as e:
+        logger.error("写入报告失败 %s: %s", report, e)
+        print("写入报告失败:", e)
+        return 1
 
     print("扫描文件夹:", folder)
     print("找到", len(data), "个表格文件")
     print("已生成报告:", report)
+    if failed:
+        print(f"⚠️ 有 {len(failed)} 个文件读取失败，详情见 {LOG_FILE.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -31,8 +31,8 @@ python3 -m venv .venv
 .venv/bin/python search_tables.py 关键词 [文件夹]
 .venv/bin/python summarize.py [文件夹]
 
-# 跑测试
-.venv/bin/python -m unittest test_search_tables.py
+# 跑全部测试（自动发现 test_*.py）
+.venv/bin/python -m unittest discover -v
 ```
 
 `search_tables.py -h` 可以查看完整参数说明。运行日志写在 `search.log`（不进仓库）。
