@@ -1,5 +1,7 @@
 # vibe-portfolio
 
+[![tests](https://github.com/Kalocote/vibe-portfolio/actions/workflows/tests.yml/badge.svg)](https://github.com/Kalocote/vibe-portfolio/actions/workflows/tests.yml)
+
 从零开始学 vibe coding 的记录。这里放着我这段时间做的网页和 Python 小工具。
 
 在线预览：https://kalocote.github.io/vibe-portfolio/
