@@ -38,6 +38,16 @@ python3 -m venv .venv
 
 `search_tables.py -h` 可以查看完整参数说明。运行日志写在 `search.log`（不进仓库）。
 
+待办清单的浏览器测试单独放在 `tests/todo/`：
+
+```bash
+cd tests/todo
+npm install
+npm test
+```
+
+测试使用假数据，不会碰真实的下载文件夹。截图用 `npm run shot` 重新生成。
+
 ## 一些习惯
 
 - 一个脚本一个职责，Excel 统计和搜索分成两个工具
