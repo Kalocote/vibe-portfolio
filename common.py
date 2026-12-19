@@ -4,8 +4,9 @@ from pathlib import Path
 import logging
 from logging.handlers import RotatingFileHandler
 
-# 默认扫描的文件夹：search_tables.py 和 summarize.py 共用
-DEFAULT_FOLDER = Path.home() / "vibe" / "测试下载" / "表格样例"
+# 默认扫描的文件夹：锚定项目根目录，新克隆里也能直接用
+PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_FOLDER = PROJECT_ROOT / "测试下载" / "表格样例"
 
 # 日志轮转：单个文件超过 1 MB 就换新文件，保留 3 个旧文件
 LOG_MAX_BYTES = 1 * 1024 * 1024

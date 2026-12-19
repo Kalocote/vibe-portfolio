@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from logging.handlers import RotatingFileHandler
 
-from common import build_handlers
+import common
+from common import PROJECT_ROOT, build_handlers
 
 
 class BuildHandlersTests(unittest.TestCase):
@@ -51,6 +52,18 @@ class BuildHandlersTests(unittest.TestCase):
             self.assertIn("test.log.2", names)
             # 备份最多 2 个：主文件 + .1 + .2，更早的直接删掉
             self.assertEqual(len(names), 3)
+
+
+class DefaultFolderTests(unittest.TestCase):
+    """默认文件夹必须在新克隆里可用"""
+
+    def test_默认文件夹锚定项目根目录且真实存在(self):
+        self.assertEqual(PROJECT_ROOT, Path(common.__file__).resolve().parent)
+        self.assertEqual(
+            common.DEFAULT_FOLDER,
+            PROJECT_ROOT / "测试下载" / "表格样例",
+        )
+        self.assertTrue(common.DEFAULT_FOLDER.is_dir())
 
 
 if __name__ == "__main__":

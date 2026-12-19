@@ -213,7 +213,7 @@ def parse_args(argv=None):
         nargs="?",                 # 可选参数：不传就用默认值
         type=Path,
         default=DEFAULT_FOLDER,
-        help="要扫描的文件夹（默认：测试下载/表格样例）",
+        help="要扫描的文件夹（默认：仓库内 测试下载/表格样例）",
     )
     return parser.parse_args(argv)
 

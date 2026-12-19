@@ -37,6 +37,8 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -v
 ```
 
+不传文件夹时，默认扫描仓库内的 `测试下载/表格样例`；这个目录已用 `.gitkeep` 占位，把要扫描的表格放进去即可，生成的报告也写在这里且不进仓库。
+
 `search_tables.py -h` 可以查看完整参数说明。运行日志写在 `search.log`（不进仓库）。
 
 待办清单的浏览器测试单独放在 `tests/todo/`：
