@@ -21,12 +21,17 @@ def parse_moves(text):
         if not line.startswith("已移动"):
             continue
 
-        name, sep, kind = line.partition(" -> ")
+        # 文件名本身可以包含 " -> "，分类不会，所以按最后一个箭头切分
+        name, sep, kind = line.rpartition(" -> ")
         if not sep:
             logger.warning("跳过格式不对的行: %s", line)
             continue
 
-        name = name.replace("已移动:", "").strip()
+        # 只去掉行首前缀，避免文件名里再次出现该子串时被误删
+        prefix = "已移动:"
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+        name = name.strip()
         kind = kind.strip()
         if not name or not kind:
             logger.warning("跳过内容不完整的行: %s", line)

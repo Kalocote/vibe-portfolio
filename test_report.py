@@ -38,6 +38,10 @@ class ParseMovesTests(unittest.TestCase):
     def test_跳过内容不完整的行(self):
         self.assertEqual(report.parse_moves("已移动:  -> 文档\n"), [])
 
+    def test_文件名含箭头时按最后一个箭头切分(self):
+        text = "已移动:  甲 -> 隐藏片段.pdf -> 文档\n"
+        self.assertEqual(report.parse_moves(text), [("甲 -> 隐藏片段.pdf", "文档")])
+
     def test_空文本返回空列表(self):
         self.assertEqual(report.parse_moves(""), [])
 
@@ -114,6 +118,24 @@ class MainTests(unittest.TestCase):
             html = output.read_text(encoding="utf-8")
             self.assertIn("文件_01.xlsx", html)
             self.assertNotIn("客户名单", html)
+
+    def test_文件名含箭头也不会泄进报告(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            source = folder / "organize.log"
+            output = folder / "report.html"
+            source.write_text("已移动:  甲 -> 隐藏片段.pdf -> 文档\n", encoding="utf-8")
+
+            with mock.patch.object(report, "SOURCE_LOG", source), \
+                 mock.patch.object(report, "REPORT_FILE", output), \
+                 mock.patch.object(report, "setup_logging"), \
+                 redirect_stdout(io.StringIO()):
+                code = report.main()
+
+            self.assertEqual(code, 0)
+            html = output.read_text(encoding="utf-8")
+            self.assertIn("文件_01.pdf", html)
+            self.assertNotIn("隐藏片段", html)
 
     def test_日志不存在时返回1(self):
         with tempfile.TemporaryDirectory() as d:
