@@ -1,10 +1,14 @@
 """search_tables.py 的单元测试：纯函数 + 关键容错行为"""
 
+import io
 import logging
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
+import search_tables
 from search_tables import DEFAULT_FOLDER, build_html, highlight, make_hit, parse_args, scan
 
 # 测试时静音日志：故意造的坏文件会记 ERROR，那不是测试失败
@@ -135,6 +139,47 @@ class ParseArgsTests(unittest.TestCase):
         args = parse_args(["产品3", "~/Downloads"])
         self.assertEqual(args.keyword, "产品3")
         self.assertEqual(args.folder, Path("~/Downloads"))
+
+
+class MainTests(unittest.TestCase):
+    """测试命令行入口的退出码"""
+
+    def test_普通报告写入失败时返回1(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "a.csv").write_text("产品\n产品3\n", encoding="utf-8")
+            with mock.patch.object(search_tables, "setup_logging"), \
+                 mock.patch.object(Path, "write_text", side_effect=OSError("只读")):
+                code = search_tables.main(["产品3", str(folder)])
+            self.assertEqual(code, 1)
+
+    def test_隐藏报告写入失败时返回1(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "a.csv").write_text("产品\n产品3\n", encoding="utf-8")
+            calls = []
+
+            def fake_write_text(self, *args, **kwargs):
+                calls.append(self.name)
+                if self.name == search_tables.HIDDEN_REPORT:
+                    raise OSError("只读")
+
+            with mock.patch.object(search_tables, "setup_logging"), \
+                 mock.patch.object(Path, "write_text", fake_write_text):
+                code = search_tables.main(["产品3", str(folder)])
+            self.assertEqual(code, 1)
+            self.assertEqual(calls, [search_tables.NORMAL_REPORT, search_tables.HIDDEN_REPORT])
+
+    def test_成功生成两份报告(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "a.csv").write_text("产品\n产品3\n", encoding="utf-8")
+            with mock.patch.object(search_tables, "setup_logging"), \
+                 redirect_stdout(io.StringIO()):
+                code = search_tables.main(["产品3", str(folder)])
+            self.assertEqual(code, 0)
+            self.assertTrue((folder / search_tables.NORMAL_REPORT).exists())
+            self.assertTrue((folder / search_tables.HIDDEN_REPORT).exists())
 
 
 if __name__ == "__main__":

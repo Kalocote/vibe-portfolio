@@ -441,8 +441,13 @@ def main(argv=None):
 
     normal_report = folder / NORMAL_REPORT
     hidden_report = folder / HIDDEN_REPORT
-    normal_report.write_text(build_html(hits, args.keyword, folder, "normal"), encoding="utf-8")
-    hidden_report.write_text(build_html(hits, args.keyword, folder, "hidden"), encoding="utf-8")
+    try:
+        normal_report.write_text(build_html(hits, args.keyword, folder, "normal"), encoding="utf-8")
+        hidden_report.write_text(build_html(hits, args.keyword, folder, "hidden"), encoding="utf-8")
+    except OSError as e:
+        logger.error("写入报告失败: %s", e)
+        print("写入报告失败:", e)
+        return 1
 
     print(f"关键词: {args.keyword} · 找到 {len(hits)} 条（正常 {len(visible)} · 隐藏 {len(hidden)}）")
     for hit in visible:
