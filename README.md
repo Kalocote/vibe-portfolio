@@ -51,6 +51,7 @@ npm run lint
 ```
 
 测试使用假数据，不会碰真实的下载文件夹。截图用 `npm run shot` 重新生成。
+待办的任务、文件夹、排序、主题存在一份 `vibe-todo-state` 快照里，旧存储键作为兼容镜像保留。
 
 Python 用 ruff 做静态检查，配置在 `pyproject.toml`；浏览器 JS 用 ESLint，配置在 `eslint.config.js`。
 
