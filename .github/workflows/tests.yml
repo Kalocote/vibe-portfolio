@@ -22,7 +22,10 @@ jobs:
           cache: pip
 
       - name: 安装依赖
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: ruff 检查
+        run: ruff check .
 
       - name: 语法检查
         run: python -m py_compile common.py search_tables.py summarize.py organize.py report.py test_common.py test_organize.py test_report.py test_search_tables.py test_summarize.py

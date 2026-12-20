@@ -47,9 +47,19 @@ python3 -m venv .venv
 cd tests/todo
 npm install
 npm test
+npm run lint
 ```
 
 测试使用假数据，不会碰真实的下载文件夹。截图用 `npm run shot` 重新生成。
+
+Python 用 ruff 做静态检查，配置在 `pyproject.toml`；浏览器 JS 用 ESLint，配置在 `eslint.config.js`。
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check .
+```
+
+CI 会在 push / PR 时自动跑这两项检查。
 
 ## 一些习惯
 
