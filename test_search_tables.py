@@ -8,8 +8,18 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from openpyxl import Workbook
+
 import search_tables
-from search_tables import DEFAULT_FOLDER, build_html, highlight, make_hit, parse_args, scan
+from search_tables import (
+    DEFAULT_FOLDER,
+    build_html,
+    highlight,
+    make_hit,
+    parse_args,
+    scan,
+    search_xlsx,
+)
 
 # 测试时静音日志：故意造的坏文件会记 ERROR，那不是测试失败
 logging.disable(logging.CRITICAL)
@@ -125,6 +135,75 @@ class ScanTests(unittest.TestCase):
 
             self.assertEqual(hits, [])
             self.assertEqual(failed, [])
+
+
+class XlsxSearchTests(unittest.TestCase):
+    """用真实 xlsx 夹具覆盖搜索、隐藏表标记与报告归类的完整链路"""
+
+    def make_workbook(self, folder):
+        path = folder / "数据.xlsx"
+        wb = Workbook()
+        visible = wb.active
+        visible.title = "1月"
+        visible.append(["产品", "销量"])
+        visible.append(["苹果", 12])
+        hidden = wb.create_sheet("计算表")
+        hidden.append(["项目", "数值"])
+        hidden.append(["苹果", 99])
+        hidden.sheet_state = "hidden"
+        wb.save(path)
+        wb.close()
+        return path
+
+    def test_search_xlsx_直接搜索并标记隐藏表(self):
+        with tempfile.TemporaryDirectory() as d:
+            hits = search_xlsx(self.make_workbook(Path(d)), "苹果")
+
+            self.assertEqual(len(hits), 2)
+            by_sheet = {h["sheet"]: h for h in hits}
+            self.assertEqual(by_sheet["1月"]["row"], 2)
+            self.assertFalse(by_sheet["1月"]["hidden"])
+            self.assertEqual(by_sheet["1月"]["pairs"], [("产品", "苹果"), ("销量", "12")])
+            self.assertEqual(by_sheet["计算表"]["row"], 2)
+            self.assertTrue(by_sheet["计算表"]["hidden"])
+
+    def test_scan_把xlsx隐藏表一起带出(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.make_workbook(Path(d))
+            hits, failed = scan(Path(d), "苹果")
+
+            self.assertEqual(failed, [])
+            self.assertEqual(len(hits), 2)
+            self.assertEqual({h["hidden"] for h in hits}, {False, True})
+
+    def test_报告按隐藏标记分成两份(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.make_workbook(Path(d))
+            hits, failed = scan(Path(d), "苹果")
+            normal = build_html(hits, "苹果", Path(d), "normal")
+            hidden = build_html(hits, "苹果", Path(d), "hidden")
+
+            self.assertEqual(failed, [])
+            self.assertIn("1月", normal)
+            self.assertNotIn("计算表", normal)
+            self.assertIn("计算表", hidden)
+            self.assertNotIn("1月", hidden)
+
+    def test_main_用真实xlsx生成两份报告(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            self.make_workbook(folder)
+            with mock.patch.object(search_tables, "setup_logging"), \
+                 redirect_stdout(io.StringIO()):
+                code = search_tables.main(["苹果", str(folder)])
+
+            self.assertEqual(code, 0)
+            normal = (folder / search_tables.NORMAL_REPORT).read_text(encoding="utf-8")
+            hidden = (folder / search_tables.HIDDEN_REPORT).read_text(encoding="utf-8")
+            self.assertIn("1月", normal)
+            self.assertNotIn("计算表", normal)
+            self.assertIn("计算表", hidden)
+            self.assertNotIn("1月", hidden)
 
 
 class ParseArgsTests(unittest.TestCase):
