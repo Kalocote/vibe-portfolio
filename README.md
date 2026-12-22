@@ -11,8 +11,9 @@
 - **index.html** — 站点根路径，自动跳转到导航首页 home.html
 - **home.html** — 导航首页，苹果风格，深浅色切换
 - **intro.html** — 我的第一个网页，记录最初学到的东西
-- **todo.html** — 待办清单：桌面一屏固定高度（页面随窗口变宽、最宽 1240px，左右等高、列表和筛选各自内部滚动、输入框始终可见）、左侧筛选区与底部用户/设置入口（窄屏内容超一屏时入口也吸底）、主区标题行（统计和清除已完成并到右侧）、拖拽排序与拖到左侧任务列表、已完成分组沉底、回车添加、移动端任务列表优先（点列表进入任务、顶部返回、添加选项收纳）、820px 以下单列布局、编辑、截止日期、重复任务、图标搜索（`/` 唤出）、筛选计数、删除撤销、设置里导入导出
 - **report.html** — 下载文件夹的整理报告（由 report.py 生成）
+
+待办清单已独立为仓库 [vibe-todo](https://github.com/Kalocote/vibe-todo)，线上地址：https://kalocote.github.io/vibe-todo/ ；本站 `home.html` 的入口会跳到独立站。
 
 ## Python 工具
 
@@ -41,26 +42,14 @@ python3 -m venv .venv
 
 `search_tables.py -h` 可以查看完整参数说明。运行日志写在 `search.log`（不进仓库）。
 
-待办清单的浏览器测试单独放在 `tests/todo/`：
-
-```bash
-cd tests/todo
-npm install
-npm test
-npm run lint
-```
-
-测试使用假数据，不会碰真实的下载文件夹。截图用 `npm run shot` 重新生成。
-待办的任务、文件夹、排序、主题存在一份 `vibe-todo-state` 快照里，旧存储键作为兼容镜像保留。
-
-Python 用 ruff 做静态检查，配置在 `pyproject.toml`；浏览器 JS 用 ESLint，配置在 `eslint.config.js`。
+Python 用 ruff 做静态检查，配置在 `pyproject.toml`：
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/ruff check .
 ```
 
-CI 会在 push / PR 时自动跑这两项检查。
+CI 会在 push / PR 时自动跑测试与 ruff 检查。
 
 ## 一些习惯
 

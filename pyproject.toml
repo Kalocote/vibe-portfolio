@@ -1,6 +1,6 @@
 [tool.ruff]
 line-length = 120
-exclude = [".venv", "tests/todo/node_modules", "测试下载"]
+exclude = [".venv", "测试下载"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
