@@ -15,6 +15,11 @@ jobs:
       - name: 取出代码
         uses: actions/checkout@v7
 
+      - name: 检查同源 theme.js 与待办独立站一致（防止单边漂移）
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Kalocote/vibe-todo/main/theme.js -o "$RUNNER_TEMP/vibe-todo-theme.js"
+          diff -u "$RUNNER_TEMP/vibe-todo-theme.js" theme.js
+
       - name: 安装 Python
         uses: actions/setup-python@v7
         with:
